@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Радуга — Дашборд себестоимости (16:9)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0"></script>
+  <style>
+    :root{
+      --bg:#020617;
+      --panel:#0b1224;
+      --panel2:#0a1020;
+      --text:#e5e7eb;
+      --muted:#9ca3af;
+      --border:#1f2937;
+      --shadow: 0 18px 50px rgba(0,0,0,.35);
+
+      --ok:#22c55e;
+      --warn:#eab308;
+      --bad:#ef4444;
+      --info:#3b82f6;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+      background: radial-gradient(circle at top, #1f2937 0, var(--bg) 58%);
+    }
+    .page{
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 16px 16px 22px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .header{
+      position: sticky;
+      top:0;
+      z-index:10;
+      border:1px solid var(--border);
+      border-radius:18px;
+      background: linear-gradient(180deg, rgba(17,24,39,.92), rgba(2,6,23,.84));
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+      padding: 12px 12px 10px;
+    }
+    .titlebar{
+      display:flex;
+      gap:14px;
+      align-items:flex-start;
+      justify-content:space-between;
+      margin-bottom:10px;
+    }
+    .h-title{ margin:0; font-size:18px; letter-spacing:.2px; font-weight:750; }
+    .h-sub{ margin-top:4px; font-size:12px; color:var(--muted); }
+    .chips{
+      display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:flex-end;
+    }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:7px 10px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      background: rgba(2,6,23,.55);
+      color:var(--muted);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .filters{
+      display:grid;
+      grid-template-columns: 160px 220px 140px 200px 1fr auto auto;
+      gap:10px;
+      align-items:center;
+    }
+    .filters select, .filters input{
+      width:100%;
+      border:1px solid var(--border);
+      background: rgba(2,6,23,.55);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:999px;
+      font-size:12px;
+      outline:none;
+    }
+    .btn{
+      border:1px solid var(--border);
+      background: rgba(2,6,23,.55);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:999px;
+      font-size:12px;
+      cursor:pointer;
+      transition:.15s ease;
+      white-space:nowrap;
+    }
+    .btn:hover{ border-color: rgba(34,197,94,.45); box-shadow:0 0 0 3px rgba(34,197,94,.12); }
+    .btn.secondary:hover{ border-color: rgba(59,130,246,.45); box-shadow:0 0 0 3px rgba(59,130,246,.12); }
+
+    .kpi{
+      display:grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap:10px;
+    }
+    .card{
+      border:1px solid var(--border);
+      border-radius:18px;
+      background:
+        radial-gradient(circle at top left, rgba(34,197,94,.10), rgba(2,6,23,.18) 55%),
+        linear-gradient(180deg, rgba(17,24,39,.84), rgba(2,6,23,.86));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card .inner{ padding:12px 12px 10px; }
+    .label{ font-size:12px; color:var(--muted); }
+    .value{ margin-top:5px; font-size:22px; font-weight:800; letter-spacing:.2px; }
+    .subline{ margin-top:6px; font-size:11px; color:var(--muted); display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .pill{
+      display:inline-flex; align-items:center; gap:7px;
+      padding:5px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(2,6,23,.5);
+      font-size:11px;
+      color:var(--muted);
+    }
+    .dot{ width:8px; height:8px; border-radius:999px; background: var(--muted); }
+    .pill.ok .dot{ background: var(--ok); }
+    .pill.warn .dot{ background: var(--warn); }
+    .pill.bad .dot{ background: var(--bad); }
+
+    .mainGrid{
+      display:grid;
+      grid-template-columns: 420px 1fr;
+      gap:12px;
+      align-items:stretch;
+    }
+    .panelHead{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:12px 12px 0;
+    }
+    .panelTitle{ font-size:13px; font-weight:750; }
+    .panelNote{ font-size:11px; color:var(--muted); }
+    .panelBody{ padding: 8px 12px 12px; }
+
+    canvas{ width:100% !important; height: 300px !important; }
+
+    .bottomGrid{
+      display:grid;
+      grid-template-columns: 420px 1fr 380px;
+      gap:12px;
+      align-items:stretch;
+    }
+
+    .table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      overflow:hidden;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background: rgba(2,6,23,.35);
+    }
+    .table th, .table td{
+      padding:10px 10px;
+      font-size:12px;
+      border-bottom:1px solid rgba(31,41,55,.7);
+      vertical-align:top;
+    }
+    .table th{ text-align:left; color:var(--muted); font-weight:650; background: rgba(17,24,39,.35); }
+    .table tr:last-child td{ border-bottom:none; }
+
+    .risk{
+      display:inline-flex; align-items:center; gap:7px;
+      border:1px solid var(--border);
+      background: rgba(2,6,23,.45);
+      padding:5px 10px;
+      border-radius:999px;
+      font-size:11px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .risk .dot{ width:9px; height:9px; }
+    .risk.ok .dot{ background: var(--ok); }
+    .risk.warn .dot{ background: var(--warn); }
+    .risk.bad .dot{ background: var(--bad); }
+
+    .decisionBox{
+      padding:12px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .decisionTitle{ font-size:13px; font-weight:800; }
+    .decisionSeverity{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    }
+    .badge{
+      display:inline-flex; align-items:center; gap:7px;
+      padding:7px 12px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(2,6,23,.55);
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .badge.ok{ border-color: rgba(34,197,94,.35); color:#bbf7d0; }
+    .badge.warn{ border-color: rgba(234,179,8,.35); color:#fef3c7; }
+    .badge.bad{ border-color: rgba(239,68,68,.35); color:#fecaca; }
+
+    .bullets{
+      margin:0;
+      padding-left:18px;
+      color:var(--text);
+      font-size:12px;
+      line-height:1.45;
+    }
+    .muted{ color:var(--muted); }
+    .footer{
+      text-align:center;
+      color:var(--muted);
+      font-size:11px;
+      opacity:.95;
+      margin-top:2px;
+    }
+
+    @media (max-width: 1180px){
+      .filters{ grid-template-columns: 160px 1fr 140px 200px 1fr auto auto; }
+      .kpi{ grid-template-columns: repeat(3, 1fr); }
+      .mainGrid{ grid-template-columns: 1fr; }
+      .bottomGrid{ grid-template-columns: 1fr; }
+      canvas{ height: 280px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="header">
+      <div class="titlebar">
+        <div>
+          <h1 class="h-title">Радуга · Себестоимость</h1>
+          <div class="h-sub" id="scopeLine">Период: — · Завод: — · Вкус: — · Формат: —</div>
+        </div>
+        <div class="chips">
+          <div class="chip" id="asOfChip">Обновлено: —</div>
+          <div class="chip">Единица: ₽/л</div>
+        </div>
+      </div>
+
+      <div class="filters">
+        <select id="monthSelect"></select>
+        <select id="plantSelect"></select>
+        <select id="formatSelect"></select>
+        <select id="skuSelect"></select>
+        <input id="searchInput" placeholder="Поиск SKU/вкуса (если список большой)..." />
+        <button class="btn" id="resetBtn">Сброс</button>
+        <button class="btn secondary" id="exportBtn">Экспорт CSV</button>
+      </div>
+    </section>
+
+    <section class="kpi" id="kpiRow"></section>
+
+    <section class="mainGrid">
+      <div class="card">
+        <div class="panelHead">
+          <div>
+            <div class="panelTitle">Структура себестоимости</div>
+            <div class="panelNote">сырьё · упаковка · другие · потери</div>
+          </div>
+          <div class="chip" id="shareChip">—</div>
+        </div>
+        <div class="panelBody">
+          <canvas id="compositionChart"></canvas>
+          <div class="footer muted" id="compositionCaption">—</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panelHead">
+          <div>
+            <div class="panelTitle">Динамика себестоимости</div>
+            <div class="panelNote">план vs факт · разрез по заводам</div>
+          </div>
+          <div class="chip" id="trendChip">—</div>
+        </div>
+        <div class="panelBody">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottomGrid">
+      <div class="card">
+        <div class="panelHead">
+          <div>
+            <div class="panelTitle">Затраты/потери по этапам</div>
+            <div class="panelNote">где «утекают» деньги физически</div>
+          </div>
+          <div class="chip" id="lossChip">—</div>
+        </div>
+        <div class="panelBody">
+          <canvas id="stagesChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="panelHead">
+          <div>
+            <div class="panelTitle">Сравнение SKU</div>
+            <div class="panelNote">топ по себестоимости · риск</div>
+          </div>
+          <div class="chip muted">если выбран «Все вкусы» — видно лучше</div>
+        </div>
+        <div class="panelBody">
+          <table class="table" id="skuTable">
+            <thead>
+              <tr>
+                <th style="width:34%">SKU (вкус)</th>
+                <th>Формат</th>
+                <th>Завод</th>
+                <th>Факт, ₽/л</th>
+                <th>План, ₽/л</th>
+                <th>Откл., %</th>
+                <th>Риск</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="decisionBox">
+          <div class="decisionTitle">Управленческий вывод</div>
+          <div class="decisionSeverity" id="decisionSeverity"></div>
+          <div class="muted" id="decisionText">—</div>
+
+          <div>
+            <div class="label">Рекомендуемые действия</div>
+            <ul class="bullets" id="decisionActions"></ul>
+          </div>
+
+          <div class="footer">Этот блок можно копировать «как есть» в чат руководителей.</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">Источник данных: демо-набор внутри файла (можно заменить на Sheets/БД). Концепт под макет 16:9.</div>
+  </div>
+
+<script>
+/** =========================================================
+ * ДЕМО-ДАННЫЕ (пример на 1 месяц — Май 2026)
+ * В проде обычно подают уже «факты» по месяцам и SKU.
+ * ========================================================= */
+const DATA = {
+  months: ["2026-05"],
+  plants: ["Все заводы","Самара","Саратов","Астрахань"],
+  formats: ["Все форматы", "0.5", "1", "1.5"],
+  skus: ["Все вкусы","Лимонад","Кола","Апельсин"],
+
+  // Производство (партии)
+  production: [
+    {date:"2026-05-03", month:"2026-05", plant:"Самара", sku:"Лимонад", format_l:1, volume_l:12000, bottles_qty:12000, line:"Линия 1"},
+    {date:"2026-05-03", month:"2026-05", plant:"Самара", sku:"Кола", format_l:0.5, volume_l:8000, bottles_qty:16000, line:"Линия 2"},
+    {date:"2026-05-07", month:"2026-05", plant:"Саратов", sku:"Лимонад", format_l:1, volume_l:10000, bottles_qty:10000, line:"Линия 1"},
+    {date:"2026-05-12", month:"2026-05", plant:"Астрахань", sku:"Апельсин", format_l:1.5, volume_l:9000, bottles_qty:6000, line:"Линия 3"},
+    {date:"2026-05-18", month:"2026-05", plant:"Самара", sku:"Лимонад", format_l:1, volume_l:15000, bottles_qty:15000, line:"Линия 1"},
+    // добавим ещё немного, чтобы таблица/графики были «живее»
+    {date:"2026-05-22", month:"2026-05", plant:"Самара", sku:"Апельсин", format_l:1, volume_l:7000, bottles_qty:7000, line:"Линия 2"},
+    {date:"2026-05-25", month:"2026-05", plant:"Саратов", sku:"Кола", format_l:1, volume_l:6500, bottles_qty:6500, line:"Линия 2"},
+    {date:"2026-05-28", month:"2026-05", plant:"Астрахань", sku:"Лимонад", format_l:0.5, volume_l:5000, bottles_qty:10000, line:"Линия 1"},
+  ],
+
+  // Рецептуры (на 1 литр)
+  recipe: [
+    {sku:"Лимонад", component:"Концентрат", qty_per_l:0.045, unit:"л"},
+    {sku:"Лимонад", component:"Сахар", qty_per_l:0.09, unit:"кг"},
+    {sku:"Лимонад", component:"Вода", qty_per_l:0.88, unit:"л"},
+    {sku:"Лимонад", component:"CO₂", qty_per_l:0.006, unit:"кг"},
+    {sku:"Кола", component:"Концентрат", qty_per_l:0.05, unit:"л"},
+    {sku:"Кола", component:"Сахар", qty_per_l:0.11, unit:"кг"},
+    {sku:"Кола", component:"Вода", qty_per_l:0.86, unit:"л"},
+    {sku:"Кола", component:"CO₂", qty_per_l:0.006, unit:"кг"},
+    {sku:"Апельсин", component:"Концентрат", qty_per_l:0.06, unit:"л"},
+    {sku:"Апельсин", component:"Сахар", qty_per_l:0.10, unit:"кг"},
+    {sku:"Апельсин", component:"Вода", qty_per_l:0.87, unit:"л"},
+    {sku:"Апельсин", component:"CO₂", qty_per_l:0.006, unit:"кг"},
+  ],
+
+  // Цены сырья по месяцу
+  rawPrices: [
+    {month:"2026-05", component:"Концентрат", price_per_unit:320},
+    {month:"2026-05", component:"Сахар", price_per_unit:58},
+    {month:"2026-05", component:"Вода", price_per_unit:4},
+    {month:"2026-05", component:"CO₂", price_per_unit:75},
+  ],
+
+  // Упаковка по формату (стоимость на 1 бутылку)
+  packaging: [
+    {month:"2026-05", format_l:0.5, bottle_cost:7.2, cap_cost:1.1, label_cost:0.9, film_cost:0.6},
+    {month:"2026-05", format_l:1.0, bottle_cost:9.8, cap_cost:1.3, label_cost:1.2, film_cost:0.8},
+    {month:"2026-05", format_l:1.5, bottle_cost:13.5, cap_cost:1.6, label_cost:1.4, film_cost:1.0},
+  ],
+
+  // Энергия и труд — на завод/месяц (итоговые суммы)
+  overhead: [
+    {month:"2026-05", plant:"Самара", energy_cost:420000, labor_cost:680000, other_cost:110000},
+    {month:"2026-05", plant:"Саратов", energy_cost:360000, labor_cost:590000, other_cost:95000},
+    {month:"2026-05", plant:"Астрахань", energy_cost:310000, labor_cost:540000, other_cost:87000},
+  ],
+
+  // Потери по этапам (литры)
+  losses: [
+    {date:"2026-05-03", month:"2026-05", plant:"Самара", sku:"Лимонад", format_l:1, stage:"Розлив", loss_l:180, reason:"Перелив"},
+    {date:"2026-05-07", month:"2026-05", plant:"Саратов", sku:"Лимонад", format_l:1, stage:"Упаковка", loss_l:120, reason:"Брак бутылки"},
+    {date:"2026-05-12", month:"2026-05", plant:"Астрахань", sku:"Апельсин", format_l:1.5, stage:"Логистика", loss_l:90, reason:"Повреждение паллет"},
+    {date:"2026-05-18", month:"2026-05", plant:"Самара", sku:"Лимонад", format_l:1, stage:"Розлив", loss_l:240, reason:"Сбой дозатора"},
+    {date:"2026-05-22", month:"2026-05", plant:"Самара", sku:"Апельсин", format_l:1, stage:"Упаковка", loss_l:70, reason:"Смещение этикетки"},
+    {date:"2026-05-25", month:"2026-05", plant:"Саратов", sku:"Кола", format_l:1, stage:"Розлив", loss_l:95, reason:"Недолив"},
+    {date:"2026-05-28", month:"2026-05", plant:"Астрахань", sku:"Лимонад", format_l:0.5, stage:"Логистика", loss_l:60, reason:"Повреждение коробов"},
+  ],
+
+  // Плановая себестоимость (₽/л)
+  plan: [
+    {month:"2026-05", plant:"Самара", sku:"Лимонад", format_l:1, plan_cost_per_l:38.5},
+    {month:"2026-05", plant:"Самара", sku:"Кола", format_l:0.5, plan_cost_per_l:41.2},
+    {month:"2026-05", plant:"Саратов", sku:"Лимонад", format_l:1, plan_cost_per_l:37.8},
+    {month:"2026-05", plant:"Астрахань", sku:"Апельсин", format_l:1.5, plan_cost_per_l:42.0},
+    {month:"2026-05", plant:"Самара", sku:"Апельсин", format_l:1, plan_cost_per_l:40.8},
+    {month:"2026-05", plant:"Саратов", sku:"Кола", format_l:1, plan_cost_per_l:40.0},
+    {month:"2026-05", plant:"Астрахань", sku:"Лимонад", format_l:0.5, plan_cost_per_l:39.5},
+  ]
+};
+
+/** =========================================================
+ * УТИЛИТЫ
+ * ========================================================= */
+const pad2 = n => String(n).padStart(2,"0");
+function nowStamp(){
+  const d = new Date();
+  return `${pad2(d.getDate())}.${pad2(d.getMonth()+1)}.${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+function fmtMoney(x){
+  if(x==null || Number.isNaN(x)) return "—";
+  return x.toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " ₽";
+}
+function fmtMoneyPerL(x){
+  if(x==null || Number.isNaN(x)) return "—";
+  return x.toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " ₽/л";
+}
+function fmtPct(x){
+  if(x==null || Number.isNaN(x)) return "—";
+  const sign = x>0 ? "+" : "";
+  return sign + x.toFixed(1).replace(".", ",") + "%";
+}
+function csvEscape(v){
+  const s = String(v ?? "");
+  if(/[",\n;]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+  return s;
+}
+function riskClass(devPct){
+  const a = Math.abs(devPct ?? 0);
+  if(a <= 2) return "ok";
+  if(a <= 5) return "warn";
+  return "bad";
+}
+function statusPill(devPct){
+  const cls = riskClass(devPct);
+  const label = cls==="ok" ? "в норме" : cls==="warn" ? "риск" : "критично";
+  return {cls, label};
+}
+
+/** =========================================================
+ * РАСЧЁТ МОДЕЛИ СЕБЕСТОИМОСТИ (упрощённая управленческая)
+ * - сырьё: рецептура * цены
+ * - упаковка: стоимость бутылки / литры в бутылке (перевод в ₽/л)
+ * - overhead: (энергия+труд+прочее) / общий объём завода в месяце
+ * - потери: loss_l * (сырьё+overhead) (упрощение, без упаковки)
+ * ========================================================= */
+function rawCostPerL(month, sku){
+  const recipe = DATA.recipe.filter(r => r.sku===sku);
+  const prices = new Map(DATA.rawPrices.filter(p => p.month===month).map(p => [p.component, p.price_per_unit]));
+  let sum = 0;
+  for(const r of recipe){
+    const price = prices.get(r.component) ?? 0;
+    sum += (r.qty_per_l ?? 0) * price;
+  }
+  return sum;
+}
+function packagingCostPerL(month, format_l){
+  const pack = DATA.packaging.find(p => p.month===month && Number(p.format_l)===Number(format_l));
+  if(!pack) return 0;
+  const perBottle = (pack.bottle_cost + pack.cap_cost + pack.label_cost + pack.film_cost);
+  return perBottle / Number(format_l); // перевод в ₽/л
+}
+function overheadPerL(month, plant){
+  const oh = DATA.overhead.find(o => o.month===month && o.plant===plant);
+  if(!oh) return 0;
+  const totalVol = DATA.production.filter(p => p.month===month && p.plant===plant).reduce((a,b)=>a+(b.volume_l||0),0);
+  if(!totalVol) return 0;
+  return (oh.energy_cost + oh.labor_cost + oh.other_cost) / totalVol;
+}
+function planCostPerL(month, plant, sku, format_l){
+  const x = DATA.plan.find(p => p.month===month && p.plant===plant && p.sku===sku && Number(p.format_l)===Number(format_l));
+  return x ? x.plan_cost_per_l : null;
+}
+function totalLossLiters(month, plant, sku, format_l){
+  return DATA.losses
+    .filter(l => l.month===month
+      && (plant==="Все заводы" || l.plant===plant)
+      && (sku==="Все вкусы" || l.sku===sku)
+      && (format_l==="Все форматы" || Number(l.format_l)===Number(format_l)))
+    .reduce((a,b)=>a+(b.loss_l||0),0);
+}
+
+function stageLossLiters(month, plant, sku, format_l){
+  const stages = ["Розлив","Упаковка","Логистика","Другое"];
+  const map = new Map(stages.map(s => [s, 0]));
+  const rows = DATA.losses.filter(l => l.month===month
+    && (plant==="Все заводы" || l.plant===plant)
+    && (sku==="Все вкусы" || l.sku===sku)
+    && (format_l==="Все форматы" || Number(l.format_l)===Number(format_l)));
+  for(const r of rows){
+    const stage = map.has(r.stage) ? r.stage : "Другое";
+    map.set(stage, (map.get(stage)||0) + (r.loss_l||0));
+  }
+  return stages.map(s => ({stage:s, loss_l: map.get(s)||0}));
+}
+
+function aggregateSelection(month, plant, sku, formatSel){
+  // собираем объёмы выбранного среза
+  const rows = DATA.production.filter(p =>
+    p.month===month
+    && (plant==="Все заводы" || p.plant===plant)
+    && (sku==="Все вкусы" || p.sku===sku)
+    && (formatSel==="Все форматы" || Number(p.format_l)===Number(formatSel))
+  );
+
+  const volume = rows.reduce((a,b)=>a+(b.volume_l||0),0);
+  const bottles = rows.reduce((a,b)=>a+(b.bottles_qty||0),0);
+
+  // если SKU=Все вкусы и/или формат=Все форматы — для KPI считаем «средневзвешенно» по объёму
+  // считаем по каждой комбинации plant+sku+format, затем взвешиваем по объёму
+  const key = (p) => `${p.plant}||${p.sku}||${p.format_l}`;
+  const by = new Map();
+  for(const r of rows){
+    const k = key(r);
+    if(!by.has(k)) by.set(k, {plant:r.plant, sku:r.sku, format_l:r.format_l, volume:0, bottles:0});
+    const it = by.get(k);
+    it.volume += (r.volume_l||0);
+    it.bottles += (r.bottles_qty||0);
+  }
+
+  let weighted = {
+    raw:0, pack:0, overhead:0, losses:0, total:0, other:0
+  };
+  for(const it of by.values()){
+    const raw = rawCostPerL(month, it.sku);
+    const pack = packagingCostPerL(month, it.format_l);
+    const oh = overheadPerL(month, it.plant);
+    const base = raw + pack + oh;
+
+    const lossL = totalLossLiters(month, it.plant, it.sku, it.format_l);
+    const lossCostPerL = (it.volume>0) ? (lossL * (raw + oh)) / it.volume : 0; // потери в ₽/л (упрощ.)
+    const other = 0; // отдельной статьи «другое» в демо нет — она встроена в overhead
+    const total = base + lossCostPerL + other;
+
+    const w = it.volume || 0;
+    weighted.raw += raw * w;
+    weighted.pack += pack * w;
+    weighted.overhead += oh * w;
+    weighted.losses += lossCostPerL * w;
+    weighted.other += other * w;
+    weighted.total += total * w;
+  }
+
+  const denom = volume || 1;
+  const perL = {
+    raw: weighted.raw/denom,
+    pack: weighted.pack/denom,
+    overhead: weighted.overhead/denom,
+    losses: weighted.losses/denom,
+    other: weighted.other/denom,
+    total: weighted.total/denom
+  };
+
+  // План — если выбран конкретный plant+sku+format (не "Все"), иначе берём средневзвешенно по найденным комбинациям
+  let plan = null;
+  if(plant!=="Все заводы" && sku!=="Все вкусы" && formatSel!=="Все форматы"){
+    plan = planCostPerL(month, plant, sku, Number(formatSel));
+  }else{
+    let wSum=0, pSum=0;
+    for(const it of by.values()){
+      const p = planCostPerL(month, it.plant, it.sku, it.format_l);
+      if(p==null) continue;
+      wSum += it.volume;
+      pSum += p * it.volume;
+    }
+    plan = wSum ? pSum/wSum : null;
+  }
+
+  const devPct = (plan!=null && perL.total!=null) ? ((perL.total - plan)/plan*100) : null;
+
+  // Потери % (литры/выпуск)
+  const lossLiters = totalLossLiters(month, plant, sku, formatSel);
+  const lossPct = volume ? (lossLiters/volume*100) : 0;
+
+  return {month, plant, sku, formatSel, volume, bottles, perL, plan, devPct, lossLiters, lossPct};
+}
+
+/** =========================================================
+ * UI
+ * ========================================================= */
+const monthSelect = document.getElementById("monthSelect");
+const plantSelect = document.getElementById("plantSelect");
+const formatSelect = document.getElementById("formatSelect");
+const skuSelect = document.getElementById("skuSelect");
+const searchInput = document.getElementById("searchInput");
+
+function fillSelect(el, items){
+  el.innerHTML = items.map(v => `<option value="${v}">${v}</option>`).join("");
+}
+function initFilters(){
+  fillSelect(monthSelect, DATA.months);
+  fillSelect(plantSelect, DATA.plants);
+  fillSelect(formatSelect, DATA.formats);
+  fillSelect(skuSelect, DATA.skus);
+  monthSelect.value = DATA.months[0];
+  plantSelect.value = "Все заводы";
+  formatSelect.value = "Все форматы";
+  skuSelect.value = "Все вкусы";
+}
+function applySkuSearch(){
+  const q = (searchInput.value || "").trim().toLowerCase();
+  const base = DATA.skus;
+  const filtered = q ? base.filter(x => x.toLowerCase().includes(q) || x==="Все вкусы") : base;
+  const cur = skuSelect.value;
+  fillSelect(skuSelect, filtered);
+  if(filtered.includes(cur)) skuSelect.value = cur;
+  else skuSelect.value = filtered[0] ?? "Все вкусы";
+}
+
+function buildKPI(model, prevModel){
+  const row = document.getElementById("kpiRow");
+  row.innerHTML = "";
+
+  const trend = (cur, prev) => {
+    if(prev==null || cur==null) return null;
+    return ((cur-prev)/prev*100);
+  };
+
+  const cards = [
+    {
+      label:"Себестоимость, ₽/л",
+      value: fmtMoneyPerL(model.perL.total),
+      trend: trend(model.perL.total, prevModel?.perL?.total),
+      pill: statusPill(model.devPct),
+      pillText: model.devPct==null ? "нет плана" : statusPill(model.devPct).label
+    },
+    {
+      label:"Отклонение от плана",
+      value: model.devPct==null ? "—" : fmtPct(model.devPct),
+      trend: null,
+      pill: statusPill(model.devPct),
+      pillText: model.devPct==null ? "план не задан" : statusPill(model.devPct).label
+    },
+    {
+      label:"Компоненты, ₽/л",
+      value: fmtMoneyPerL(model.perL.raw),
+      trend: trend(model.perL.raw, prevModel?.perL?.raw),
+      pill: {cls:"ok"}, pillText:"сырьё"
+    },
+    {
+      label:"Упаковка, ₽/л",
+      value: fmtMoneyPerL(model.perL.pack),
+      trend: trend(model.perL.pack, prevModel?.perL?.pack),
+      pill: {cls:"ok"}, pillText:"бутылка+..."
+    },
+    {
+      label:"Другие статьи, ₽/л",
+      value: fmtMoneyPerL(model.perL.overhead + model.perL.other),
+      trend: trend(model.perL.overhead + model.perL.other, (prevModel?.perL?.overhead ?? 0) + (prevModel?.perL?.other ?? 0)),
+      pill: {cls:"ok"}, pillText:"энергия/труд"
+    },
+    {
+      label:"Потери и списания",
+      value: (model.lossPct ?? 0).toFixed(2).replace(".", ",") + "% · " + (model.lossLiters||0).toLocaleString("ru-RU") + " л",
+      trend: null,
+      pill: {cls: (model.lossPct>1.5?"warn": "ok")},
+      pillText: model.lossPct>1.5 ? "нужен контроль" : "в норме"
+    }
+  ];
+
+  for(const c of cards){
+    const tr = c.trend;
+    const trTxt = tr==null ? "—" : fmtPct(tr);
+    const trCls = tr==null ? "" : (tr<=0 ? "up" : "down"); // рост затрат = вниз (условно)
+    const pillCls = c.pill?.cls ?? "ok";
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML = `
+      <div class="inner">
+        <div class="label">${c.label}</div>
+        <div class="value">${c.value}</div>
+        <div class="subline">
+          <span class="${trCls}">●</span>
+          <span class="muted">к прошлому периоду:</span>
+          <b>${trTxt}</b>
+        </div>
+        <div class="pill ${pillCls}"><span class="dot"></span>${c.pillText}</div>
+      </div>
+    `;
+    row.appendChild(el);
+  }
+}
+
+let compositionChart, trendChart, stagesChart;
+
+function renderComposition(model){
+  const comp = model.perL;
+  const labels = ["Сырьё","Упаковка","Другие","Потери"];
+  const values = [comp.raw, comp.pack, comp.overhead + comp.other, comp.losses];
+
+  // Доля упаковки — для подписи
+  const total = values.reduce((a,b)=>a+b,0) || 1;
+  const packShare = comp.pack / total * 100;
+
+  const shareChip = document.getElementById("shareChip");
+  shareChip.textContent = `Упаковка: ${packShare.toFixed(0)}%`;
+
+  document.getElementById("compositionCaption").textContent =
+    `«Упаковка = ${packShare.toFixed(0)}% себестоимости — зона внимания №1»`;
+
+  if(compositionChart) compositionChart.destroy();
+  compositionChart = new Chart(document.getElementById("compositionChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        label:"₽/л",
+        data: values,
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{enabled:true} },
+      scales:{
+        x:{ ticks:{color:"#9ca3af"}, grid:{display:false} },
+        y:{ ticks:{color:"#9ca3af"}, grid:{color:"rgba(31,41,55,.6)"}, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function buildWeeklyTimeline(month, plant, sku, formatSel){
+  // делаем «недели» в рамках месяца: W1..W4/W5 (упрощение по дням)
+  const weeks = ["W1","W2","W3","W4","W5"];
+  const weekOf = (iso) => {
+    const day = Number(iso.slice(8,10));
+    if(day<=7) return "W1";
+    if(day<=14) return "W2";
+    if(day<=21) return "W3";
+    if(day<=28) return "W4";
+    return "W5";
+  };
+
+  // Посчитаем фактическую себестоимость по неделям и заводам.
+  // В демо цены постоянны в месяце, поэтому «динамика» создаётся за счёт потерь/overhead распределения/микса.
+  const plants = (plant==="Все заводы") ? ["Самара","Саратов","Астрахань"] : [plant];
+
+  const series = plants.map(pl => {
+    const data = weeks.map(w => {
+      const subset = DATA.production.filter(p =>
+        p.month===month
+        && p.plant===pl
+        && weekOf(p.date)===w
+        && (sku==="Все вкусы" || p.sku===sku)
+        && (formatSel==="Все форматы" || Number(p.format_l)===Number(formatSel))
+      );
+      const vol = subset.reduce((a,b)=>a+(b.volume_l||0),0);
+      if(!vol) return null;
+
+      // средневзвешенная по комбинациям внутри недели
+      const by = new Map();
+      const key = (p)=>`${p.sku}||${p.format_l}`;
+      for(const s of subset){
+        const k = key(s);
+        if(!by.has(k)) by.set(k, {sku:s.sku, format_l:s.format_l, vol:0});
+        by.get(k).vol += s.volume_l||0;
+      }
+
+      let costW=0;
+      for(const it of by.values()){
+        const raw = rawCostPerL(month, it.sku);
+        const pack = packagingCostPerL(month, it.format_l);
+        const oh = overheadPerL(month, pl);
+        const lossL = totalLossLiters(month, pl, it.sku, it.format_l);
+        const lossCostPerL = (it.vol>0) ? (lossL * (raw + oh)) / it.vol : 0; // упрощение
+        const total = raw + pack + oh + lossCostPerL;
+        costW += total * it.vol;
+      }
+      return costW/vol;
+    });
+    return {plant: pl, data};
+  });
+
+  // План (одна линия) — средний план по доступным планам для выбранного среза
+  const planData = weeks.map(w => {
+    // берём средневзвешенно по объёму по комбинациям в неделе
+    const subset = DATA.production.filter(p =>
+      p.month===month
+      && (plant==="Все заводы" || p.plant===plant)
+      && weekOf(p.date)===w
+      && (sku==="Все вкусы" || p.sku===sku)
+      && (formatSel==="Все форматы" || Number(p.format_l)===Number(formatSel))
+    );
+    const vol = subset.reduce((a,b)=>a+(b.volume_l||0),0);
+    if(!vol) return null;
+    let s=0, wSum=0;
+    for(const p of subset){
+      const pl = p.plant;
+      const plan = planCostPerL(month, pl, p.sku, p.format_l);
+      if(plan==null) continue;
+      s += plan * (p.volume_l||0);
+      wSum += (p.volume_l||0);
+    }
+    return wSum ? s/wSum : null;
+  });
+
+  return {weeks, series, planData};
+}
+
+function renderTrend(month, plant, sku, formatSel){
+  const {weeks, series, planData} = buildWeeklyTimeline(month, plant, sku, formatSel);
+
+  const datasets = [];
+  // План
+  datasets.push({
+    label:"План",
+    data: planData,
+    borderWidth:2,
+    tension:0.35,
+    pointRadius:3
+  });
+  // Заводы
+  for(const s of series){
+    datasets.push({
+      label: s.plant,
+      data: s.data,
+      borderWidth:2,
+      tension:0.35,
+      pointRadius:3
+    });
+  }
+
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById("trendChart"), {
+    type:"line",
+    data:{ labels: weeks, datasets },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{ legend:{display:true, labels:{color:"#9ca3af"}}, tooltip:{enabled:true} },
+      scales:{
+        x:{ ticks:{color:"#9ca3af"}, grid:{color:"rgba(31,41,55,.55)"} },
+        y:{ ticks:{color:"#9ca3af"}, grid:{color:"rgba(31,41,55,.55)"}, beginAtZero:false }
+      }
+    }
+  });
+
+  // тренд чип: сравним последнюю непустую точку факта vs первую
+  const allFacts = series.flatMap(s => s.data.filter(x => x!=null));
+  const first = allFacts[0];
+  const last = allFacts[allFacts.length-1];
+  const tChip = document.getElementById("trendChip");
+  if(first!=null && last!=null){
+    const pct = ((last-first)/first*100);
+    tChip.textContent = `Тренд: ${fmtPct(pct)}`;
+  }else{
+    tChip.textContent = "Тренд: —";
+  }
+}
+
+function renderStages(month, plant, sku, formatSel){
+  const stage = stageLossLiters(month, plant, sku, formatSel);
+  const labels = stage.map(x=>x.stage);
+  const liters = stage.map(x=>x.loss_l);
+
+  // переведём потери в «рубли» грубо: loss_l * (сырьё+overhead) по текущему срезу (берём модель для расчёта)
+  const model = aggregateSelection(month, plant, sku, formatSel);
+  const approxCostPerL = model.perL.raw + model.perL.overhead; // без упаковки
+  const rub = liters.map(l => l * approxCostPerL);
+
+  const lossTotal = liters.reduce((a,b)=>a+b,0);
+  document.getElementById("lossChip").textContent = `Потери: ${lossTotal.toLocaleString("ru-RU")} л`;
+
+  if(stagesChart) stagesChart.destroy();
+  stagesChart = new Chart(document.getElementById("stagesChart"), {
+    type:"bar",
+    data:{
+      labels,
+      datasets:[
+        {label:"Потери, л", data: liters, borderWidth:0},
+        {label:"≈ Потери, ₽", data: rub, borderWidth:0}
+      ]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{ legend:{display:true, labels:{color:"#9ca3af"}}, tooltip:{enabled:true} },
+      scales:{
+        x:{ ticks:{color:"#9ca3af"}, grid:{display:false} },
+        y:{ ticks:{color:"#9ca3af"}, grid:{color:"rgba(31,41,55,.6)"}, beginAtZero:true }
+      }
+    }
+  });
+}
+
+function renderSkuTable(month, plant, sku, formatSel){
+  const tbody = document.querySelector("#skuTable tbody");
+  tbody.innerHTML = "";
+
+  // строим список комбинаций в месяце и считаем факт/план
+  const base = DATA.production
+    .filter(p => p.month===month
+      && (plant==="Все заводы" || p.plant===plant)
+      && (sku==="Все вкусы" || p.sku===sku)
+      && (formatSel==="Все форматы" || Number(p.format_l)===Number(formatSel))
+    );
+
+  const by = new Map();
+  const key = (p) => `${p.plant}||${p.sku}||${p.format_l}`;
+  for(const p of base){
+    const k = key(p);
+    if(!by.has(k)) by.set(k, {plant:p.plant, sku:p.sku, format_l:p.format_l, volume:0});
+    by.get(k).volume += (p.volume_l||0);
+  }
+
+  const rows = [];
+  for(const it of by.values()){
+    const m = aggregateSelection(month, it.plant, it.sku, it.format_l);
+    rows.push({
+      plant: it.plant,
+      sku: it.sku,
+      format_l: it.format_l,
+      fact: m.perL.total,
+      plan: m.plan,
+      dev: m.devPct ?? 0,
+      volume: it.volume
+    });
+  }
+
+  // сортировка: по факту (дороже сверху)
+  rows.sort((a,b)=> (b.fact||0) - (a.fact||0));
+
+  // покажем топ-12, чтобы не перегружать
+  const top = rows.slice(0, 12);
+  for(const r of top){
+    const cls = riskClass(r.dev);
+    const riskLabel = cls==="ok" ? "OK" : cls==="warn" ? "RISK" : "HOT";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><b>${r.sku}</b></td>
+      <td>${r.format_l} л</td>
+      <td>${r.plant}</td>
+      <td><b>${fmtMoneyPerL(r.fact)}</b></td>
+      <td>${r.plan==null ? "—" : fmtMoneyPerL(r.plan)}</td>
+      <td><b>${r.plan==null ? "—" : fmtPct(r.dev)}</b></td>
+      <td><span class="risk ${cls}"><span class="dot"></span>${riskLabel}</span></td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function renderDecision(model){
+  const sev = document.getElementById("decisionSeverity");
+  const txt = document.getElementById("decisionText");
+  const actions = document.getElementById("decisionActions");
+
+  sev.innerHTML = "";
+  actions.innerHTML = "";
+
+  // определяем серьёзность по отклонению
+  const dev = model.devPct;
+  let badgeCls="warn", badgeText="🟡 Внимание";
+  if(dev==null){ badgeCls="warn"; badgeText="🟡 Нет плана"; }
+  else if(Math.abs(dev)<=2){ badgeCls="ok"; badgeText="🟢 В норме"; }
+  else if(Math.abs(dev)<=5){ badgeCls="warn"; badgeText="🟡 Риск"; }
+  else { badgeCls="bad"; badgeText="🔴 Критично"; }
+
+  sev.innerHTML = `
+    <span class="badge ${badgeCls}">${badgeText}</span>
+    <span class="badge">Факт: <b>${fmtMoneyPerL(model.perL.total)}</b></span>
+    <span class="badge">План: <b>${model.plan==null ? "—" : fmtMoneyPerL(model.plan)}</b></span>
+    <span class="badge">Откл.: <b>${dev==null ? "—" : fmtPct(dev)}</b></span>
+  `;
+
+  // текст причины — по долям
+  const comp = model.perL;
+  const parts = [
+    {k:"сырьё", v:comp.raw},
+    {k:"упаковка", v:comp.pack},
+    {k:"другие статьи", v:comp.overhead + comp.other},
+    {k:"потери", v:comp.losses}
+  ].sort((a,b)=>b.v-a.v);
+
+  const top = parts[0];
+  const second = parts[1];
+  const lossHint = model.lossPct>1.5 ? "Потери выше порога — это прямой «утек денег»." : "Потери в пределах нормы.";
+
+  txt.textContent =
+    `В выбранном срезе главный вклад в себестоимость даёт «${top.k}». Далее — «${second.k}». ${lossHint}`;
+
+  // действия — по логике отклонения
+  const acts = [];
+  if(dev==null){
+    acts.push("Задать плановую себестоимость (₽/л) по SKU и заводу на месяц — иначе отклонение не управляется.");
+  }else{
+    if(Math.abs(dev)>5){
+      acts.push("Сделать разбор отклонения по 3 статьям: сырьё / упаковка / потери (что изменилось относительно прошлого месяца).");
+      acts.push("Проверить потери по этапам (розлив/упаковка/логистика) и причины: перелив, недолив, брак тары.");
+      acts.push("По упаковке: сравнить цены поставщиков и спецификацию (PET/крышка/этикетка) — это часто зона №1.");
+    }else if(Math.abs(dev)>2){
+      acts.push("Выделить 1–2 главных фактора роста (обычно упаковка или сахар) и закрепить контроль на следующий месяц.");
+      if(model.lossPct>1.5) acts.push("Поставить пороги по потерям и ежедневный контроль на линии с пиками.");
+    }else{
+      acts.push("Закрепить текущие настройки: пороги потерь, контроль цен на упаковку, контроль стабильности линии.");
+      acts.push("Проверить SKU с самым высоким фактом в сравнении — возможно, есть «дорогие» вкусы/форматы.");
+    }
+  }
+
+  for(const a of acts){
+    const li = document.createElement("li");
+    li.textContent = a;
+    actions.appendChild(li);
+  }
+}
+
+function renderScopeLine(month, plant, sku, formatSel){
+  const f = (formatSel==="Все форматы") ? "Все" : `${formatSel} л`;
+  document.getElementById("scopeLine").textContent =
+    `Период: ${month} · Завод: ${plant} · Вкус: ${sku} · Формат: ${f}`;
+}
+
+function exportCurrentCSV(model){
+  const header = ["month","plant","sku","format_l","volume_l","bottles_qty","fact_cost_per_l","plan_cost_per_l","deviation_pct","raw_per_l","pack_per_l","overhead_per_l","losses_per_l","loss_pct"];
+  const line = [
+    model.month, model.plant, model.sku, model.formatSel,
+    model.volume, model.bottles,
+    model.perL.total, model.plan ?? "", model.devPct ?? "",
+    model.perL.raw, model.perL.pack, (model.perL.overhead + model.perL.other), model.perL.losses,
+    model.lossPct
+  ].map(csvEscape).join(";");
+  const csv = header.join(";") + "\n" + line;
+
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "raduga_cost_dashboard_slice.csv";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function refresh(){
+  document.getElementById("asOfChip").textContent = "Обновлено: " + nowStamp();
+
+  const month = monthSelect.value;
+  const plant = plantSelect.value;
+  const sku = skuSelect.value;
+  const formatSel = formatSelect.value;
+
+  renderScopeLine(month, plant, sku, formatSel);
+
+  // "прошлый период" — в демо один месяц, поэтому оставим null (в проде: prev month)
+  const model = aggregateSelection(month, plant, sku, formatSel);
+  const prevModel = null;
+
+  buildKPI(model, prevModel);
+  renderComposition(model);
+  renderTrend(month, plant, sku, formatSel);
+  renderStages(month, plant, sku, formatSel);
+  renderSkuTable(month, plant, sku, formatSel);
+  renderDecision(model);
+}
+
+function reset(){
+  monthSelect.value = DATA.months[0];
+  plantSelect.value = "Все заводы";
+  formatSelect.value = "Все форматы";
+  skuSelect.value = "Все вкусы";
+  searchInput.value = "";
+  initFilters(); // заполнит снова дефолты
+  refresh();
+}
+
+// events
+searchInput.addEventListener("input", () => { applySkuSearch(); refresh(); });
+monthSelect.addEventListener("change", refresh);
+plantSelect.addEventListener("change", refresh);
+formatSelect.addEventListener("change", refresh);
+skuSelect.addEventListener("change", refresh);
+
+document.getElementById("resetBtn").addEventListener("click", () => { initFilters(); refresh(); });
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const model = aggregateSelection(monthSelect.value, plantSelect.value, skuSelect.value, formatSelect.value);
+  exportCurrentCSV(model);
+});
+
+// init
+initFilters();
+refresh();
+</script>
+</body>
+</html>
